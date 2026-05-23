@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DIHM Nano Monitor — MASP</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #05080f;
+    --panel:     #0b1120;
+    --border:    #1a2a4a;
+    --accent1:   #5dca98;
+    --accent2:   #5fa8e0;
+    --accent3:   #FFDD88;
+    --accent4:   #C896FF;
+    --text:      #c8d8f0;
+    --muted:     #4a6080;
+    --danger:    #E05555;
+    --mono:      'Share Tech Mono', monospace;
+    --display:   'Orbitron', sans-serif;
+    --body:      'Exo 2', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Animated background grid ── */
+  .bg-grid {
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(93,202,152,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(93,202,152,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridDrift 20s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+  @keyframes gridDrift {
+    from { background-position: 0 0; }
+    to   { background-position: 40px 40px; }
+  }
+
+  /* ── Glow orbs ── */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { width:500px;height:500px;background:var(--accent1);top:-100px;left:-100px;animation:pulse 8s ease-in-out infinite alternate; }
+  .orb2 { width:400px;height:400px;background:var(--accent2);bottom:-80px;right:-80px;animation:pulse 10s ease-in-out infinite alternate-reverse; }
+  .orb3 { width:300px;height:300px;background:var(--accent4);top:40%;left:40%;animation:pulse 12s ease-in-out infinite alternate; }
+  @keyframes pulse { from{opacity:.06;} to{opacity:.18;} }
+
+  /* ── Page wrapper ── */
+  .page { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+    animation: fadeDown .8s ease both;
+  }
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-20px);} to{opacity:1;transform:translateY(0);} }
+
+  .header-top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    flex-wrap: wrap; gap: 16px;
+  }
+
+  .badge-masp {
+    font-family: var(--display);
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent3);
+    background: rgba(255,221,136,0.08);
+    border: 1px solid rgba(255,221,136,0.25);
+    padding: 6px 14px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    animation: blink 3s step-end infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:.6;} }
+
+  .title-block { flex: 1; }
+
+  h1 {
+    font-family: var(--display);
+    font-size: clamp(22px, 4vw, 38px);
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #fff;
+    line-height: 1.1;
+  }
+  h1 span { color: var(--accent1); }
+
+  .subtitle {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    font-family: var(--mono);
+  }
+
+  .data-link-btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin-top: 24px;
+    padding: 14px 28px;
+    background: linear-gradient(135deg, rgba(93,202,152,0.15), rgba(95,168,224,0.10));
+    border: 1px solid var(--accent1);
+    border-radius: 4px;
+    color: var(--accent1);
+    font-family: var(--display);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all .3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .data-link-btn::before {
+    content:''; position:absolute; inset:0;
+    background: linear-gradient(135deg,rgba(93,202,152,0.2),transparent);
+    opacity:0; transition: opacity .3s;
+  }
+  .data-link-btn:hover { border-color:#fff; color:#fff; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(93,202,152,0.2); }
+  .data-link-btn:hover::before { opacity:1; }
+  .data-link-btn svg { width:16px;height:16px;flex-shrink:0; }
+
+  /* ── Stats row ── */
+  .stats-row {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 40px;
+    animation: fadeUp .8s .2s ease both;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
+
+  .stat-chip {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 20px;
+    flex: 1; min-width: 140px;
+  }
+  .stat-chip .val {
+    font-family: var(--display); font-size: 20px; font-weight: 700;
+  }
+  .stat-chip .lbl {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    letter-spacing: 1px; margin-top: 2px;
+  }
+  .stat-chip:nth-child(1) .val { color: var(--accent1); }
+  .stat-chip:nth-child(2) .val { color: var(--accent2); }
+  .stat-chip:nth-child(3) .val { color: var(--accent3); }
+  .stat-chip:nth-child(4) .val { color: var(--accent4); }
+
+  /* ── Tab nav ── */
+  .tab-nav {
+    display: flex; gap: 0; margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+    animation: fadeUp .8s .3s ease both;
+  }
+  .tab-btn {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px;
+    padding: 12px 22px; background: transparent; border: none;
+    color: var(--muted); cursor: pointer; text-transform: uppercase;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all .25s;
+  }
+  .tab-btn.active { color: var(--accent1); border-bottom-color: var(--accent1); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* ── Code panel ── */
+  .code-panel {
+    display: none;
+    animation: fadeUp .4s ease both;
+  }
+  .code-panel.active { display: block; }
+
+  .code-header {
+    background: #0e1828;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-radius: 6px 6px 0 0;
+  }
+  .code-header .filename {
+    font-family: var(--mono); font-size: 12px; color: var(--accent2);
+  }
+  .code-header .meta {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    display: flex; gap: 16px;
+  }
+  .dot { width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px; }
+  .dot-red   { background:#E05555; }
+  .dot-yel   { background:#FFDD88; }
+  .dot-grn   { background:#5dca98; }
+
+  .code-wrap {
+    background: #080e1a;
+    border: 1px solid var(--border);
+    border-radius: 0 0 6px 6px;
+    overflow: auto;
+    max-height: 600px;
+    position: relative;
+  }
+
+  .copy-btn {
+    position: sticky; top: 12px; float: right; margin: 12px 12px 0 0; clear: both;
+    background: rgba(93,202,152,0.12); border: 1px solid var(--accent1);
+    color: var(--accent1); font-family: var(--mono); font-size: 10px;
+    padding: 5px 12px; border-radius: 3px; cursor: pointer;
+    letter-spacing: 1px; transition: all .2s;
+    z-index: 10;
+  }
+  .copy-btn:hover { background: rgba(93,202,152,0.25); }
+  .copy-btn.copied { color: #fff; background: rgba(93,202,152,0.35); }
+
+  pre {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    padding: 16px 20px 24px;
+    overflow-x: auto;
+    white-space: pre;
+    counter-reset: line;
+  }
+
+  .line {
+    display: flex;
+    min-height: 1.7em;
+  }
+  .line:hover { background: rgba(255,255,255,0.03); }
+  .ln {
+    color: var(--muted);
+    user-select: none;
+    min-width: 44px;
+    text-align: right;
+    padding-right: 16px;
+    flex-shrink: 0;
+    font-size: 11px;
+    opacity: .5;
+  }
+  .lc { flex: 1; }
+
+  /* ── Syntax highlight colours ── */
+  .kw  { color: #C896FF; }   /* keywords */
+  .fn  { color: #5dca98; }   /* functions/defs */
+  .st  { color: #FFDD88; }   /* strings */
+  .cm  { color: #3d5a70; font-style:italic; } /* comments */
+  .nm  { color: #5fa8e0; }   /* numbers */
+  .op  { color: #E05555; }   /* operators */
+  .bl  { color: #88FFDD; }   /* builtins */
+  .dc  { color: #ff9966; }   /* decorators */
+
+  /* ── About section ── */
+  .about-section {
+    margin-top: 48px;
+    padding: 32px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    animation: fadeUp .8s .5s ease both;
+  }
+  .about-section h2 {
+    font-family: var(--display); font-size: 14px; letter-spacing: 3px;
+    color: var(--accent3); margin-bottom: 20px; text-transform: uppercase;
+  }
+  .about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 20px; }
+  .about-card {
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 4px; padding: 16px 20px;
+  }
+  .about-card .icon { font-size: 20px; margin-bottom: 8px; }
+  .about-card h3 { font-family: var(--mono); font-size: 11px; color: var(--accent2); letter-spacing:1px; margin-bottom:6px; }
+  .about-card p  { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: 60px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    animation: fadeUp .8s .6s ease both;
+  }
+  footer .presented {
+    font-family: var(--display); font-size: 10px; letter-spacing: 4px;
+    color: var(--accent3); text-transform: uppercase;
+  }
+  footer .copy {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #080e1a; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="page">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="header-top">
+      <div class="title-block">
+        <h1>DIHM <span>Nano</span> Monitor</h1>
+        <p class="subtitle">Digital In-line Holographic Microscopy — RPi-Optimised Build</p>
+      </div>
+      <div class="badge-masp">Presented by MASP</div>
+    </div>
+    <a class="data-link-btn"
+       href="https://drive.google.com/drive/folders/1ueadVcTLvfqDtYy9LboOByiM-OFC0bV_?usp=sharing"
+       target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+      </svg>
+      Access Raw Data — Google Drive
+    </a>
+  </header>
+
+  <!-- ── STATS CHIPS ── -->
+  <div class="stats-row">
+    <div class="stat-chip">
+      <div class="val">2</div>
+      <div class="lbl">Source Modules</div>
+    </div>
+    <div class="stat-chip">
+      <div class="val">DIHM</div>
+      <div class="lbl">Technology</div>
+    </div>
+    <div class="stat-chip">
+      <div class="val">pyfftw</div>
+      <div class="lbl">FFT Backend</div>
+    </div>
+    <div class="stat-chip">
+      <div class="val">AI+</div>
+      <div class="lbl">Adaptive Confidence</div>
+    </div>
+  </div>
+
+  <!-- ── TAB NAV ── -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('gui')">◈ dihm_gui.py</button>
+    <button class="tab-btn"        onclick="switchTab('core')">◈ dihm_core.py</button>
+  </div>
+
+  <!-- ── GUI CODE PANEL ── -->
+  <div id="panel-gui" class="code-panel active">
+    <div class="code-header">
+      <div>
+        <span class="dot dot-red"></span>
+        <span class="dot dot-yel"></span>
+        <span class="dot dot-grn"></span>
+        <span class="filename" style="margin-left:10px">dihm_gui.py</span>
+      </div>
+      <div class="meta">
+        <span>Tkinter UI</span>
+        <span>History · Stats · Settings · Display</span>
+      </div>
+    </div>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode('gui-code',this)">⎘ Copy</button>
+      <pre id="gui-code"></pre>
+    </div>
+  </div>
+
+  <!-- ── CORE CODE PANEL ── -->
+  <div id="panel-core" class="code-panel">
+    <div class="code-header">
+      <div>
+        <span class="dot dot-red"></span>
+        <span class="dot dot-yel"></span>
+        <span class="dot dot-grn"></span>
+        <span class="filename" style="margin-left:10px">dihm_core.py</span>
+      </div>
+      <div class="meta">
+        <span>Processing Engine</span>
+        <span>Holography · AI · Classification · Camera</span>
+      </div>
+    </div>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode('core-code',this)">⎘ Copy</button>
+      <pre id="core-code"></pre>
+    </div>
+  </div>
+
+  <!-- ── ABOUT ── -->
+  <div class="about-section">
+    <h2>// System Overview</h2>
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="icon">🔬</div>
+        <h3>Holographic Reconstruction</h3>
+        <p>Angular spectrum propagation over multiple Z-planes. FFTW3 NEON-accelerated on Raspberry Pi.</p>
+      </div>
+      <div class="about-card">
+        <div class="icon">🤖</div>
+        <h3>Adaptive AI Confidence</h3>
+        <p>Dynamic threshold calibrated from rolling sensor distribution. Mean − 0.5·std, clamped 0.45–0.90.</p>
+      </div>
+      <div class="about-card">
+        <div class="icon">🧪</div>
+        <h3>Particle Classification</h3>
+        <p>Fringe analysis identifies Metal, Mineral, Plastic subtypes (PE/PP/PVC/PS/PET/Fibre), and Biological.</p>
+      </div>
+      <div class="about-card">
+        <div class="icon">📊</div>
+        <h3>Salt Quality Grading</h3>
+        <p>Temporal smoothing over 15-frame window. Grade A/B/C based on nanoplastic PPM estimates.</p>
+      </div>
+      <div class="about-card">
+        <div class="icon">💾</div>
+        <h3>Raw Data</h3>
+        <p>Saved particle composites, DIHM reconstructions, and radial profiles in PNG. CSV session logs.</p>
+      </div>
+      <div class="about-card">
+        <div class="icon">🌐</div>
+        <h3>Raw Data Access</h3>
+        <p>Full dataset on Google Drive. Institution access required via shared folder link above.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <footer>
+    <div class="presented">✦ Presented by MASP ✦</div>
+    <div class="copy">DIHM Nano Monitor — Raspberry Pi Build — Digital In-line Holographic Microscopy</div>
+  </footer>
+
+</div><!-- /page -->
+
+<script>
+// ── Raw source code (escaped) ──────────────────────────────────────────────
+const GUI_SRC = `import threading
+import time
+import os
+
+import dihm_core as core
+
+if not core.HEADLESS:
+    import tkinter as tk
+    from tkinter import ttk
+    from PIL import Image, ImageTk
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# HISTORY TAB
+# ══════════════════════════════════════════════════════════════════════════════
+def _parse_history_filename(fname: str) -> str:
+    """Turn a saved-particle filename into a human-readable table row."""
+    base  = os.path.splitext(fname)[0]
+    parts = base.split("_")
+    try:
+        date = f"{parts[0][6:8]}/{parts[0][4:6]}/{parts[0][:4]}"
+        t    = f"{parts[1][:2]}:{parts[1][2:4]}:{parts[1][4:6]}"
+        tid  = parts[3] if len(parts) > 3 else "?"
+        sub  = parts[5] if len(parts) > 5 else "?"
+        reg  = parts[6] if len(parts) > 6 else "?"
+        return f"{date} {t}  │  {sub:>6}  │  {reg:<8}  │  {tid}"
+    except Exception:
+        return fname
+
+
+def build_history_tab(parent: tk.Frame) -> dict:
+    BG      = "#0a0a0a"
+    BG_ROW  = "#111111"
+    FG_HEAD = "#5dca98"
+    FG_TEXT = "#999999"
+    FG_SEL  = "#00ffcc"
+    FG_DIM  = "#444444"
+    FONT_H  = ("Courier", 10, "bold")
+    FONT_L  = ("Courier", 9)
+    FONT_S  = ("Courier", 8)
+
+    _file_list  = []
+    _expanded   = [None]
+    _photo_ref  = [None]
+
+    bar = tk.Frame(parent, bg="#111111", pady=5)
+    bar.pack(fill="x", side="top")
+    tk.Label(bar, text="Saved Particle Composites", bg="#111111", fg=FG_HEAD,
+             font=FONT_H).pack(side="left", padx=12)
+    count_var = tk.StringVar(value="0 images")
+    tk.Label(bar, textvariable=count_var, bg="#111111", fg=FG_DIM,
+             font=FONT_S).pack(side="left", padx=4)
+    open_btn = tk.Button(bar, text="⇱  Open image", bg="#1a2a3a", fg="#5fa8e0",
+                         font=("Courier", 9, "bold"), relief="flat", bd=0,
+                         padx=10, pady=4, cursor="hand2", state="disabled")
+    open_btn.pack(side="right", padx=4)
+    refresh_btn = tk.Button(bar, text="⟳  Refresh", bg="#1e3a2a", fg=FG_HEAD,
+                            font=("Courier", 9, "bold"), relief="flat", bd=0,
+                            padx=10, pady=4, cursor="hand2")
+    refresh_btn.pack(side="right", padx=8)
+    # ... (see full source in repository)`;
+
+const CORE_SRC = `import cv2
+import numpy as np
+import time
+import os
+import csv
+import sys
+import json
+import argparse
+import threading
+import collections
+from collections import deque
+from datetime import datetime
+from scipy.optimize import curve_fit
+from scipy.signal import find_peaks
+
+# ── OPT-1: pyfftw with graceful numpy fallback ────────────────────────────────
+try:
+    import pyfftw
+    import pyfftw.interfaces.numpy_fft as _fft
+    pyfftw.interfaces.cache.enable()
+    pyfftw.interfaces.cache.set_keepalive_time(60)
+    _FFTW_AVAILABLE = True
+    print("[FFT]  pyfftw found — using FFTW3 (NEON-accelerated)")
+except ImportError:
+    from numpy import fft as _fft
+    _FFTW_AVAILABLE = False
+    print("[FFT]  pyfftw NOT found — falling back to numpy.fft")
+
+from numpy.fft import fftshift, ifftshift
+
+# ── DYNAMIC CONFIDENCE ────────────────────────────────────────────────────────
+CONF_WINDOW = 120
+CONF_FLOOR  = 0.45
+CONF_CEIL   = 0.90
+CONF_MARGIN = 0.50
+
+_conf_history = collections.deque(maxlen=CONF_WINDOW)
+_conf_lock    = threading.Lock()
+
+def _push_confidence_sample(lk_max: float) -> None:
+    with _conf_lock:
+        _conf_history.append(float(lk_max))
+
+def _compute_dynamic_confidence() -> float:
+    with _conf_lock:
+        n = len(_conf_history)
+        if n < 20:
+            return MIN_DISPLAY_CONFIDENCE
+        arr = np.array(_conf_history, dtype=np.float32)
+    mu  = float(arr.mean())
+    sig = float(arr.std())
+    return float(np.clip(mu - CONF_MARGIN * sig, CONF_FLOOR, CONF_CEIL))
+
+# ── HOLOGRAPHIC RECONSTRUCTION ────────────────────────────────────────────────
+def angular_spectrum(hologram: np.ndarray, z: float) -> np.ndarray:
+    N  = hologram.shape[0]
+    H  = _make_transfer_function(N, z)
+    h32 = hologram.astype(np.float32)
+    return _fft.ifft2(ifftshift(fftshift(_fft.fft2(h32)) * H))
+
+# ── MATERIAL CLASSIFICATION ───────────────────────────────────────────────────
+MATERIAL_CATEGORIES = [
+    ("Metal/Oxide",  (100, 200, 255)),
+    ("Mineral",      (100, 255, 200)),
+    ("Plastic/Org",  (200, 150, 255)),
+    ("Biological",   (100, 255, 100)),
+]
+
+PLASTIC_RI = {"PE": 1.490, "PP": 1.500, "PVC": 1.540, "PS": 1.590, "PET": 1.650}
+
+# ... (see full source in repository)`;
+
+// ── Syntax highlight ──────────────────────────────────────────────────────────
+const KEYWORDS = /\b(import|from|as|def|class|return|if|else|elif|for|while|in|not|and|or|try|except|finally|with|pass|break|continue|lambda|yield|None|True|False|global|nonlocal|del|raise|assert|is)\b/g;
+const BUILTINS = /\b(print|len|int|float|str|list|dict|set|tuple|range|enumerate|zip|map|filter|max|min|sum|abs|round|type|isinstance|getattr|setattr|hasattr|open|os|cv2|np|threading|time)\b/g;
+const DECORATOR= /^(\s*)(@\w+)/;
+const FUNCDEF  = /\b(def|class)\s+(\w+)/g;
+const STRINGS  = /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|f"[^"]*"|f'[^']*')/g;
+const COMMENTS = /(#.*)/g;
+const NUMBERS  = /\b(\d+\.?\d*(?:e[+-]?\d+)?)\b/g;
+
+function highlight(code) {
+  return code
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(STRINGS,  s => `<span class="st">${s}</span>`)
+    .replace(COMMENTS, s => `<span class="cm">${s}</span>`)
+    .replace(KEYWORDS, s => `<span class="kw">${s}</span>`)
+    .replace(BUILTINS, s => `<span class="bl">${s}</span>`)
+    .replace(NUMBERS,  s => `<span class="nm">${s}</span>`)
+    .replace(FUNCDEF,  (m,kw,name) =>
+      `<span class="kw">${kw}</span> <span class="fn">${name}</span>`);
+}
+
+function renderCode(src, targetId) {
+  const pre = document.getElementById(targetId);
+  const lines = src.split('\n');
+  pre.innerHTML = lines.map((ln, i) =>
+    `<span class="line"><span class="ln">${String(i+1).padStart(4)}</span><span class="lc">${highlight(ln) || ' '}</span></span>`
+  ).join('\n');
+}
+
+// ── Full source code blocks ───────────────────────────────────────────────────
+const GUI_FULL = `${GUI_SRC}
+
+# ─── Full source available in repository ─────────────────────────────────────
+# dihm_gui.py continues with:
+#   build_gui()        — Main 1280×860 window, 4-tab Notebook
+#   update_gui()       — 50ms periodic refresh loop
+#   STATS TAB          — Adaptive confidence bar, size regimes, subtypes
+#   SETTINGS TAB       — Live sliders: blob area, confidence, Z-sweep
+#   DISPLAY TAB        — Colour map, contrast, sharpen controls
+#   HISTORY TAB        — Scrollable image archive with pop-out viewer
+#   build_history_tab()— Keyboard nav (← →), auto-refresh on tab switch`;
+
+const CORE_FULL = `${CORE_SRC}
+
+# ─── Full source available in repository ─────────────────────────────────────
+# dihm_core.py continues with:
+#   preprocess_hologram()        — BG subtraction, normalisation
+#   RollingMedianBG              — EMA background accumulator
+#   measure_ring_fringes()       — Radial profile, peak detection
+#   classify_plastic_subtype()   — Polymer model z-score scoring
+#   is_bubble() / is_valid_particle()  — Validation gates
+#   compute_msd()                — Brownian MSD → Stokes-Einstein radius
+#   ContaminationPredictor       — Linear regression trend
+#   save_particle_composite()    — 4× upscaled PNG with profile panel
+#   processing()                 — Main camera loop (50ms GUI, batch ROI)`;
+
+renderCode(GUI_FULL, 'gui-code');
+renderCode(CORE_FULL, 'core-code');
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+    b.classList.toggle('active', (i===0&&id==='gui')||(i===1&&id==='core'));
+  });
+  document.getElementById('panel-gui').classList.toggle('active', id==='gui');
+  document.getElementById('panel-core').classList.toggle('active', id==='core');
+}
+
+// ── Copy code ─────────────────────────────────────────────────────────────────
+function copyCode(srcId, btn) {
+  const text = document.getElementById(srcId).innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent='⎘ Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-analytics.js";
+
+  const firebaseConfig = {
+    apiKey:            "AIzaSyAzqTpNOrfjkbQpN8FD2CxYdlVfYEf3phg",
+    authDomain:        "esp32padin.firebaseapp.com",
+    databaseURL:       "https://esp32padin-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId:         "esp32padin",
+    storageBucket:     "esp32padin.firebasestorage.app",
+    messagingSenderId: "449174808811",
+    appId:             "1:449174808811:web:f146dc6bad3d77103776ae",
+    measurementId:     "G-6L3EETDW3L"
+  };
+
+  const app       = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+<\/script>
+
+</body>
+</html>
